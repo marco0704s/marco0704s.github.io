@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marco Schmidt</title>
+<meta name="claude:search" content="A clean personal portfolio that opens on a light stone page with one confident sentence and a row of large rounded project cards, then a small grid of side projects, and fades to dark charcoal as you scroll into a short about section and a contact list with arrows. Natural colours, calm motion.">
+<meta name="description" content="Marco Schmidt, business economics student in Stäfa. Projects and contact.">
+
+<!--
+  HOW THIS PAGE WORKS (quick tour):
+  - Top: one sentence about you, then a sideways row of big project cards
+    (scroll-snap makes them stop neatly; the arrow buttons move one card).
+  - When you scroll down to "About", the whole page fades from light to dark.
+    A small IntersectionObserver in the script switches a class on <body>.
+  - Contact is a list of rows. To add YouTube later, copy one <li>.
+  To change your details, search for "EDIT ME".
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* Two moods: day (stone) at the top, night (charcoal) further down */
+:root{
+  --day:#f1f0eb; --day-ink:#1a1a18; --day-muted:#76766e; --day-line:#dcdad3;
+  --night:#111110; --night-ink:#ecebe6; --night-muted:#8a8a82; --night-line:#2a2a27;
+  --sage:#8ea283;
+  --c1:#c9d4bc; --c2:#9fb193; --c3:#6f8466;   /* Abos card colours */
+  --tile:#e3e1da; --soon:#2a2a27;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;font:17px/1.55 "Inter Tight",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  background:var(--day);color:var(--day-ink);--muted:var(--day-muted);--line:var(--day-line);
+  transition:background-color .6s ease,color .6s ease}
+body.night{background:var(--night);color:var(--night-ink);--muted:var(--night-muted);--line:var(--night-line)}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,20px)}
+h1,h2,h3,p{margin:0}
+
+/* ---------- Top bar ---------- */
+.bar{display:flex;justify-content:space-between;align-items:center;padding-block:22px;font-weight:500;font-size:.95rem}
+.bar a:hover{opacity:.6}
+
+/* ---------- Statement ---------- */
+.statement{padding-block:clamp(70px,13vh,140px) clamp(40px,6vh,64px)}
+.statement h1{font-size:clamp(32px,4.4vw,52px);font-weight:500;letter-spacing:-.025em;line-height:1.12;max-width:20ch}
+.small{display:inline-flex;align-items:center;gap:8px;margin-top:22px;color:var(--muted);font-size:.95rem}
+.small i{width:16px;height:16px;border-radius:50%;background:var(--muted);color:var(--day);display:grid;place-items:center;font-style:normal;font-size:10px}
+.small:hover{color:inherit}
+
+/* ---------- Project cards (sideways) ---------- */
+.row{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 max(4vw,20px) 4px;scrollbar-width:none;
+  scroll-padding-inline:max(4vw,20px)}
+.row::-webkit-scrollbar{display:none}
+.card{flex:none;width:min(78vw,900px);aspect-ratio:16/10;border-radius:22px;overflow:hidden;position:relative;scroll-snap-align:start;display:block}
+.card .label{position:absolute;left:24px;bottom:20px;color:#fff;z-index:2}
+.card .label b{display:block;font-weight:500;font-size:1.15rem}
+.card .label span{font-size:.85rem;opacity:.8}
+.card::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,rgba(0,0,0,.35));z-index:1}
+
+/* Abos card: sage backdrop, the app on a phone, gently lifts on hover */
+.abos{background:radial-gradient(120% 120% at 30% 10%,var(--c1) 0%,var(--c2) 45%,var(--c3) 100%)}
+.phone{position:absolute;left:50%;top:12%;width:min(32%,290px);transform:translateX(-50%) rotate(-6deg);border-radius:34px;padding:9px;background:#141414;
+  box-shadow:0 40px 60px -20px rgba(20,30,15,.55),0 2px 0 rgba(255,255,255,.15) inset;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.phone div{border-radius:26px;overflow:hidden;aspect-ratio:9/17}
+.phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.abos:hover .phone{transform:translateX(-50%) rotate(-3deg) translateY(-12px)}
+.shadow{position:absolute;left:50%;bottom:8%;width:30%;height:28px;border-radius:50%;background:rgba(30,40,25,.35);filter:blur(14px);transform:translateX(-50%)}
+.soon{background:var(--soon);display:grid;place-items:center;color:#8a8a82;font-size:1rem}
+.soon::after{display:none}
+.arrows{display:flex;justify-content:flex-end;gap:8px;padding-top:16px}
+.arrows button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer}
+.arrows button:hover{border-color:currentColor}
+
+/* ---------- Side projects grid ---------- */
+.side{padding-block:clamp(80px,14vh,140px) 0}
+.side h2{font-size:clamp(26px,3.2vw,38px);font-weight:500;letter-spacing:-.02em;line-height:1.15;max-width:24ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:32px}
+.tile{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;display:block;background:var(--tile)}
+.tile .cap{position:absolute;left:16px;bottom:14px;right:16px;font-size:.9rem;font-weight:500}
+.tile .cap span{display:block;font-weight:400;opacity:.65;font-size:.8rem}
+/* "This website" tile: a tiny version of this page */
+.mini{position:absolute;inset:14% 12% 30%;background:var(--day);border-radius:8px;box-shadow:0 14px 30px -14px rgba(0,0,0,.35);padding:9% 8%;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.mini b{display:block;height:9px;border-radius:3px;background:var(--day-ink);width:80%;margin-bottom:6px}
+.mini b + b{width:55%}
+.mini i{display:block;margin-top:14px;height:34%;border-radius:5px;background:linear-gradient(135deg,var(--c1),var(--c3))}
+.tile:hover .mini{transform:translateY(-6px) rotate(-1.5deg)}
+.tile.empty{background:none;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:.9rem;text-align:center;padding:20px}
+/* ---------- About ---------- */
+section{padding-block:clamp(90px,16vh,160px) 0}
+.eyebrow{font-size:.9rem;color:var(--muted);margin-bottom:14px}
+.about h2{font-size:clamp(28px,3.6vw,44px);font-weight:500;letter-spacing:-.02em;line-height:1.15;max-width:22ch}
+.skills{margin-top:22px;color:var(--muted)}
+
+/* ---------- Contact rows ---------- */
+.list{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid var(--line)}
+.list a,.list button{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:16px;align-items:center;width:100%;padding:26px 0;border:0;border-bottom:1px solid var(--line);
+  background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.list .k{font-size:clamp(20px,2.2vw,26px);font-weight:500;letter-spacing:-.01em}
+.list .v{color:var(--muted)}
+.list .go{transition:transform .25s}
+.list a:hover .go,.list button:hover .go{transform:translateX(4px)}
+.list a:hover .k,.list button:hover .k{color:var(--sage)}
+@media(max-width:600px){.list a,.list button{grid-template-columns:1fr auto}.list .v{grid-column:1;grid-row:2;font-size:.9rem}.list .go{grid-row:1/3;grid-column:2}}
+footer{padding-block:80px 32px;color:var(--muted);font-size:.85rem}
+
+@media(max-width:600px){.card{width:86vw;aspect-ratio:4/5}.phone{width:58%;top:9%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="bar"><a href="#">Marco Schmidt</a><a href="#contact">Contact</a></div>   <!-- EDIT ME -->
+
+  <!-- ===== One confident sentence ===== -->
+  <div class="statement">
+    <h1>Business economics student building small tools that make everyday money easier to understand.</h1>   <!-- EDIT ME -->
+    <a class="small" href="#contact"><i>↓</i>Get in touch</a>
+  </div>
+</div>
+
+<!-- ===== Projects: big cards in a sideways row ===== -->
+<div class="row" id="row">
+  <a class="card abos" href="https://marco0704s.github.io/abos/" target="_blank" rel="noopener">
+    <div class="shadow"></div>
+    <div class="phone"><div><img src="abos.png" alt="Abos showing a monthly total and a list of subscriptions" width="820" height="1100"></div></div>
+    <div class="label"><b>Abos</b><span>Finds every subscription in a Swiss bank export</span></div>
+  </a>
+  <div class="card soon">Next project in progress</div>
+</div>
+<div class="wrap arrows">
+  <button id="prev" type="button" aria-label="Previous project">←</button>
+  <button id="next" type="button" aria-label="Next project">→</button>
+</div>
+
+<!-- ===== Side projects (later: a YouTube tile goes here) ===== -->
+<section class="side" id="side">
+  <div class="wrap">
+    <p class="eyebrow">Side projects</p>
+    <h2>Experiments and small things I make outside of my studies.</h2>   <!-- EDIT ME -->
+    <div class="grid">
+      <a class="tile" href="https://github.com/marco0704s/marco0704s.github.io" target="_blank" rel="noopener">
+        <div class="mini"><b></b><b></b><i></i></div>
+        <div class="cap">This website<span>Built by hand, HTML, CSS and JavaScript</span></div>
+      </a>
+      <!-- Later, e.g.:
+      <a class="tile" href="https://youtube.com/@yourchannel" target="_blank" rel="noopener">
+        <img src="youtube-thumb.jpg" alt="">
+        <div class="cap">YouTube<span>My channel</span></div>
+      </a> -->
+      <div class="tile empty">More coming soon</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== About (the page turns dark from here) ===== -->
+<section class="about" id="about">
+  <div class="wrap">
+    <p class="eyebrow">About</p>
+    <h2>I'm Marco, based in Stäfa on Lake Zurich. I like turning messy, manual tasks into simple tools anyone can use.</h2>   <!-- EDIT ME -->
+    <p class="skills">HTML · CSS · JavaScript · Git &amp; GitHub</p>
+  </div>
+</section>
+
+<!-- ===== Contact ===== -->
+<section id="contact">
+  <div class="wrap">
+    <p class="eyebrow">Contact</p>
+    <ul class="list">
+      <!-- EDIT ME: contact rows. Later: add a YouTube row the same way. -->
+      <li><a href="https://www.linkedin.com/in/marco-schmidt-63a03728a" target="_blank" rel="noopener"><span class="k">LinkedIn</span><span class="v">linkedin.com/in/marco-schmidt</span><span class="go">→</span></a></li>
+      <li><button type="button" id="copy"><span class="k">Email</span><span class="v" id="mailv">marcos74@proton.me · click to copy</span><span class="go">→</span></button></li>
+      <li><a href="https://github.com/marco0704s" target="_blank" rel="noopener"><span class="k">GitHub</span><span class="v">github.com/marco0704s</span><span class="go">→</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<div class="wrap"><footer>© <span id="year"></span> Marco Schmidt</footer></div>
+
+<script>
+{
+  // ---------- Fade to dark once "About" comes into view ----------
+  const about = document.getElementById("about");
+  const night = new IntersectionObserver(([e]) => {
+    // dark when the About section has reached the middle of the screen, or is above it
+    document.body.classList.toggle("night", e.isIntersecting || e.boundingClientRect.top < 0);
+  }, { rootMargin: "0px 0px -50% 0px" });
+  night.observe(about);
+
+  // ---------- Arrow buttons move the project row one card ----------
+  const row = document.getElementById("row");
+  const step = () => row.querySelector(".card").offsetWidth + 16;
+  document.getElementById("prev").addEventListener("click", () => row.scrollBy({ left: -step(), behavior: "smooth" }));
+  document.getElementById("next").addEventListener("click", () => row.scrollBy({ left: step(), behavior: "smooth" }));
+
+  // ---------- Copy email ----------
+  const EMAIL = "marcos74@proton.me";   // EDIT ME
+  const mailv = document.getElementById("mailv");
+  document.getElementById("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(EMAIL); } catch { location.href = "mailto:" + EMAIL; return; }
+    mailv.textContent = "Copied to clipboard";
+    setTimeout(() => mailv.textContent = EMAIL + " · click to copy", 1600);
+  });
+
+
+  document.getElementById("year").textContent = new Date().getFullYear();
+}
+</script>
+</body>
+</html>
